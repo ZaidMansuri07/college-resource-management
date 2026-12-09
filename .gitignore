@@ -1,0 +1,9 @@
+# Local secrets and runtime files
+config/local.php
+config/ai.local.php
+uploads/notes/*
+!uploads/notes/.htaccess
+*.log
+.DS_Store
+Thumbs.db
+/vendor/
