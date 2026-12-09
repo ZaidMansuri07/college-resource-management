@@ -1,5 +1,5 @@
 <?php
-// College assistant: answers from the database (always) and optionally through Claude (if an API key is set in config/ai.php).
+// College assistant: answers from the database (always) and optionally through Claude (if an API key is set in config/local.php or the CLAUDE_API_KEY environment variable).
 require_once __DIR__ . '/../config/ai.php';
 
 function chat_has($m, array $words) {

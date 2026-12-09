@@ -7,7 +7,7 @@ if (isset($_GET['sample'])) {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="students-sample.csv"');
     $first = qv("SELECT id FROM semesters ORDER BY id LIMIT 1") ?: 1;
-    echo "name,email,password,roll_no,semester_id\nRiya Shah,riya@student.test,password," . "CE26050," . $first . "\nKabir Patel,kabir@student.test,password,CE26051," . $first . "\n";
+    echo "name,email,password,roll_no,semester_id\nRiya Shah,riya@student.test,Welcome@2026," . "CE26050," . $first . "\nKabir Patel,kabir@student.test,Welcome@2026,CE26051," . $first . "\n";
     exit;
 }
 
@@ -32,11 +32,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $line++;
         if (count($row) === 1 && trim($row[0]) === '') continue;
         $get = function ($k) use ($map, $row) { return isset($map[$k], $row[$map[$k]]) ? trim($row[$map[$k]]) : ''; };
-        $name = $get('name'); $email = $get('email'); $pass = $get('password') ?: 'password'; $roll = $get('roll_no'); $sem = (int)$get('semester_id');
+        $name = $get('name'); $email = $get('email'); $pass = $get('password'); $roll = $get('roll_no'); $sem = (int)$get('semester_id');
         try {
             if ($name === '' || $roll === '') throw new RuntimeException('name and roll_no are required');
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new RuntimeException('invalid e-mail');
             if (!in_array($sem, $semIds, true)) throw new RuntimeException('unknown semester_id ' . $sem);
+            if (strlen($pass) < 8 || !preg_match('/[A-Za-z]/', $pass) || !preg_match('/\d/', $pass)) throw new RuntimeException('password must be 8+ characters with a letter and a number');
             $pdo->beginTransaction();
             $pdo->prepare("INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, 'student')")->execute([$name, $email, password_hash($pass, PASSWORD_DEFAULT)]);
             $uid = $pdo->lastInsertId();
@@ -67,7 +68,7 @@ if ($report) {
       <label>CSV file<input type="file" name="csv" accept=".csv,text/csv" required></label>
       <div class="form-actions"><button class="btn btn-primary" type="submit">Import students</button><a class="btn" href="?sample=1">Download sample CSV</a></div>
     </form>
-    <p class="muted">Columns: <code>name, email, password, roll_no, semester_id</code>. If password is empty, “password” is used.</p></div>
+    <p class="muted">Columns: <code>name, email, password, roll_no, semester_id</code>. Each password needs 8+ characters with a letter and a number.</p></div>
   <div class="card"><div class="card-head"><h2>Class ids</h2></div>
     <table class="table"><thead><tr><th>semester_id</th><th>Class</th></tr></thead><tbody>
     <?php foreach (q(SEM_SQL) as $r): $a = array_values($r); ?><tr><td><?= (int)$a[0] ?></td><td><?= e($a[1]) ?></td></tr><?php endforeach; ?></tbody></table></div>

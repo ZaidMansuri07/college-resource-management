@@ -6,7 +6,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $id = (int)($_POST['id'] ?? 0); $dec = $_POST['decision'] ?? '';
     if ($id && in_array($dec, ['approved', 'rejected'], true)) {
-        $pdo->prepare("UPDATE leave_requests SET status = ?, admin_note = ? WHERE id = ? AND status = 'pending'")->execute([$dec, trim($_POST['note'] ?? ''), $id]);
+        $st = $pdo->prepare("UPDATE leave_requests SET status = ?, admin_note = ? WHERE id = ? AND status = 'pending'");
+        $st->execute([$dec, trim($_POST['note'] ?? ''), $id]);
+        if ($st->rowCount() === 0) { flash('error', 'That leave request was already decided.'); redirect('leaves.php'); }
         log_activity('leave', 'Leave #' . $id . ' ' . $dec);
         $fUser = (int)qv("SELECT f.user_id FROM leave_requests l JOIN faculty f ON f.id = l.faculty_id WHERE l.id = ?", [$id]);
         if ($fUser) \App\Services\Container::notifications()->send($fUser, 'Your leave request was ' . $dec . '.', 'faculty/leave.php');
