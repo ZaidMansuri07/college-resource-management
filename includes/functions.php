@@ -1,4 +1,15 @@
 <?php
+/**
+ * Shared helper functions used by every page.
+ *
+ * Older pages call these short helpers; the business rules themselves live in classes under src/
+ * (App\Core\Database, App\Services\*). Each helper here is a thin facade that delegates to a class,
+ * so the pages stay short while the logic stays testable.
+ */
+use App\Core\Database;
+use App\Services\AttendancePlanner;
+use App\Services\Container;
+
 const SEM_SQL = "SELECT sem.id, CONCAT(c.name, ' - ', sem.name) FROM semesters sem JOIN courses c ON c.id = sem.course_id ORDER BY c.name, sem.number";
 
 function e($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
@@ -18,9 +29,13 @@ function csrf_check() {
         die('Your session expired. Go back, refresh the page and try again.');
     }
 }
-function q($sql, $params = []) { global $pdo; $st = $pdo->prepare($sql); $st->execute($params); return $st->fetchAll(); }
-function q1($sql, $params = []) { $r = q($sql, $params); return $r ? $r[0] : null; }
-function qv($sql, $params = []) { $r = q1($sql, $params); return $r ? array_values($r)[0] : null; }
+// ---------- Database shortcuts (prepared statements via App\Core\Database) ----------
+/** All rows of a query. */
+function q($sql, $params = []) { return Database::instance()->all($sql, $params); }
+/** First row of a query, or null. */
+function q1($sql, $params = []) { return Database::instance()->one($sql, $params); }
+/** First value of the first row, or null. */
+function qv($sql, $params = []) { return Database::instance()->value($sql, $params); }
 function setting($k, $d = '') {
     static $c = null;
     if ($c === null) { $c = []; try { foreach (q("SELECT skey, svalue FROM settings") as $r) $c[$r['skey']] = $r['svalue']; } catch (Throwable $x) {} }
@@ -32,7 +47,7 @@ function current_student() {
     return q1("SELECT st.*, sem.name AS sem_name, c.name AS course_name FROM students st JOIN semesters sem ON sem.id = st.semester_id JOIN courses c ON c.id = sem.course_id WHERE st.user_id = ?", [current_user()['id']]);
 }
 function hhmm($t) { return substr((string)$t, 0, 5); }
-function pct($p, $t) { return $t > 0 ? round($p * 100 / $t, 1) : 0; }
+function pct($p, $t) { return AttendancePlanner::percentage((int)$p, (int)$t); }
 function bar($v) {
     $v = (float)$v; $cls = $v >= (float)setting('min_attendance', 75) ? 'ok' : 'low';
     return '<div class="bar ' . $cls . '"><span style="width:' . min(100, $v) . '%"></span></div>';
@@ -326,21 +341,8 @@ function render_timetable(array $items, array $keep = []) {
 }
 
 // ---------- One classroom / faculty / class = one lecture per time slot ----------
-function tt_conflict($sem, $fac, $room, $slot, $ignore = 0) {
-    $s = q1("SELECT day, start_time FROM timeslots WHERE id = ?", [$slot]);
-    if (!$s) return 'Choose a valid time slot.';
-    $when = $s['day'] . ' ' . hhmm($s['start_time']);
-    $r = q1("SELECT u.name AS fac, CONCAT(co.name, ' ', sem.name) AS cls FROM timetable t JOIN faculty f ON f.id = t.faculty_id JOIN users u ON u.id = f.user_id
-             JOIN semesters sem ON sem.id = t.semester_id JOIN courses co ON co.id = sem.course_id WHERE t.classroom_id = ? AND t.timeslot_id = ? AND t.id <> ?", [$room, $slot, $ignore]);
-    if ($r) return "This classroom is already used at $when by {$r['fac']} ({$r['cls']}). One classroom can hold only one faculty lecture at a time.";
-    $r = q1("SELECT c.name AS room FROM timetable t JOIN classrooms c ON c.id = t.classroom_id WHERE t.faculty_id = ? AND t.timeslot_id = ? AND t.id <> ?", [$fac, $slot, $ignore]);
-    if ($r) return "This faculty member already has a lecture at $when in {$r['room']}.";
-    $r = q1("SELECT sb.name FROM timetable t JOIN subjects sb ON sb.id = t.subject_id WHERE t.semester_id = ? AND t.timeslot_id = ? AND t.id <> ?", [$sem, $slot, $ignore]);
-    if ($r) return "This class already has {$r['name']} at $when.";
-    $cap = (int)qv("SELECT capacity FROM classrooms WHERE id = ?", [$room]);
-    $size = (int)qv("SELECT COUNT(*) FROM students WHERE semester_id = ?", [$sem]);
-    if ($cap < $size) return "Classroom capacity ($cap) is smaller than the class size ($size).";
-    return '';
+function tt_conflict($sem, $fac, $room, $slot, $ignore = 0, $subject = 0) {
+    return Container::conflicts()->check((int)$sem, (int)$fac, (int)$room, (int)$slot, (int)$ignore, (int)$subject);
 }
 
 // ---------- Activity log, holidays, attendance planning ----------
@@ -355,20 +357,8 @@ function log_activity($action, $detail = '') {
 function holiday_title($date) { return qv("SELECT title FROM holidays WHERE hdate = ?", [$date]); }
 
 // For $p present out of $t held and a required $min %: how many classes can still be missed, or must be attended in a row.
-function att_need($p, $t, $min) {
-    $p = (int)$p; $t = (int)$t; $min = (float)$min;
-    if ($t === 0 || $min <= 0) return ['miss' => 0, 'need' => 0];
-    if ($p * 100 >= $min * $t) return ['miss' => max(0, (int)floor($p * 100 / $min - $t)), 'need' => 0];
-    if ($min >= 100) return ['miss' => 0, 'need' => null];
-    return ['miss' => 0, 'need' => (int)ceil(($min * $t - 100 * $p) / (100 - $min))];
-}
-function att_plan_text($p, $t, $min) {
-    if ((int)$t === 0) return '';
-    $n = att_need($p, $t, $min);
-    if ($n['need'] === null) return 'Attend every class';
-    if ($n['need'] > 0) return 'Attend the next ' . $n['need'] . ' class(es) in a row to reach ' . $min . '%';
-    return $n['miss'] > 0 ? 'You can miss ' . $n['miss'] . ' more class(es) and stay at ' . $min . '%' : 'Do not miss the next class';
-}
+function att_need($p, $t, $min) { return AttendancePlanner::plan((int)$p, (int)$t, (float)$min); }
+function att_plan_text($p, $t, $min) { return AttendancePlanner::advice((int)$p, (int)$t, (float)$min); }
 
 // ---------- Notices ----------
 function visible_notices($limit = 20) {
@@ -432,4 +422,92 @@ function chart_hbars(array $items, $unit = '') {
         echo '<div class="hbar"><span class="hl">' . e($i[0]) . '</span><div class="hb"><span style="width:' . round(((float)$i[1]) * 100 / $max) . '%"></span></div><span class="hv">' . e($i[1]) . e($unit) . '</span></div>';
     }
     echo '</div>';
+}
+
+// ---------- Resource-management helpers (v9) ----------
+/** Coloured pill for a status value such as "pending", "approved", "needs_repair". */
+function status_badge($status) {
+    $cls = [
+        'pending' => 'warn', 'requested' => 'warn', 'issued' => 'warn', 'open' => 'warn', 'needs_repair' => 'warn', 'medium' => 'warn',
+        'in_progress' => 'info', 'under_repair' => 'info',
+        'rejected' => 'low', 'high' => 'low',
+        'cancelled' => 'muted', 'retired' => 'muted', 'closed' => 'muted', 'low' => 'muted', 'used' => 'muted',
+    ][$status] ?? '';
+    return '<span class="badge ' . $cls . '">' . e(ucfirst(str_replace('_', ' ', (string)$status))) . '</span>';
+}
+
+/** Rooms as id => "LH-101 (60 seats, Lecture Hall)" for select boxes. */
+function room_options() {
+    $o = [];
+    foreach (q("SELECT id, name, capacity, type FROM classrooms ORDER BY name") as $r) {
+        $o[$r['id']] = $r['name'] . ' (' . $r['capacity'] . ' seats, ' . $r['type'] . ')';
+    }
+    return $o;
+}
+
+/** Run a form action: green flash on success, the rule that was broken on a ValidationException. */
+function handle_action(callable $work, $successMessage) {
+    try {
+        $work();
+        flash('success', $successMessage);
+        return true;
+    } catch (\App\Core\ValidationException $ex) {
+        flash('error', $ex->getMessage());
+    } catch (\PDOException $ex) {
+        error_log('[CRM] ' . $ex->getMessage());
+        flash('error', $ex->getCode() == '23000' ? 'That record already exists, or it is still used by other records.' : 'Database error. Please try again.');
+    }
+    return false;
+}
+
+/** Notification bell for the top bar. */
+function notification_bell() {
+    $u = current_user();
+    if (!$u) return '';
+    try { $n = Container::notifications()->unreadCount((int)$u['id']); } catch (Throwable $x) { $n = 0; }
+    return '<a class="bell" href="' . e(url('notifications.php')) . '" aria-label="Notifications' . ($n ? ', ' . $n . ' unread' : '') . '">Alerts' . ($n ? '<span class="bell-count">' . $n . '</span>' : '') . '</a>';
+}
+
+/** Shared "Report an issue" page for faculty and students (admins manage all tickets in admin/maintenance.php). */
+function render_maintenance_page() {
+    $u = current_user();
+    $assets = q("SELECT a.id, CONCAT(a.asset_tag, ' - ', a.name, COALESCE(CONCAT(' (', c.name, ')'), '')) AS label
+                 FROM assets a LEFT JOIN classrooms c ON c.id = a.classroom_id WHERE a.status <> 'retired' ORDER BY a.asset_tag");
+    $mine = q("SELECT t.*, c.name AS room, a.asset_tag FROM maintenance_tickets t
+               LEFT JOIN classrooms c ON c.id = t.classroom_id LEFT JOIN assets a ON a.id = t.asset_id
+               WHERE t.reported_by = ? ORDER BY t.id DESC", [$u['id']]);
+    $assetOptions = [];
+    foreach ($assets as $a) $assetOptions[$a['id']] = $a['label'];
+
+    echo '<div class="card"><div class="card-head"><h2>Report a problem with a room or equipment</h2></div>';
+    echo '<form method="post" class="form-grid">' . csrf_field();
+    echo '<label>What is wrong?<input type="text" name="title" maxlength="160" placeholder="e.g. Projector shows no picture" required></label>';
+    echo '<label>Room' . field_input('classroom_id', ['type' => 'select', 'options' => room_options()], '') . '</label>';
+    echo '<label>Equipment <small>(optional)</small>' . field_input('asset_id', ['type' => 'select', 'options' => $assetOptions], '') . '</label>';
+    echo '<label>Priority' . field_input('priority', ['type' => 'select', 'options' => ['low' => 'Low', 'medium' => 'Medium', 'high' => 'High - class cannot run'], 'required' => true], 'medium') . '</label>';
+    echo '<label class="span-all">Details <small>(optional)</small><textarea name="description" rows="2"></textarea></label>';
+    echo '<div class="form-actions"><button class="btn btn-primary" type="submit">Report issue</button></div></form></div>';
+
+    echo '<div class="card"><div class="card-head"><h2>My reported issues</h2></div><div class="table-wrap"><table class="table">';
+    echo '<thead><tr><th>Issue</th><th>Where</th><th>Priority</th><th>Status</th><th>Update</th></tr></thead><tbody>';
+    if (!$mine) echo '<tr><td colspan="5" class="empty">You have not reported any issues.</td></tr>';
+    foreach ($mine as $t) {
+        $update = $t['resolution'] ?: ($t['assigned_to'] ? 'Assigned to ' . $t['assigned_to'] : 'Waiting for the admin');
+        echo '<tr><td>' . e($t['title']) . '<br><small class="muted">' . e(date('d M Y', strtotime($t['created_at']))) . '</small></td>'
+            . '<td>' . e(trim(($t['room'] ?? '') . ' ' . ($t['asset_tag'] ?? ''))) . '</td><td>' . status_badge($t['priority']) . '</td>'
+            . '<td>' . status_badge($t['status']) . '</td><td class="muted">' . e($update) . '</td></tr>';
+    }
+    echo '</tbody></table></div></div>';
+}
+
+/** POST handler for the shared maintenance page; call before the header is printed. */
+function handle_maintenance_post() {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+    csrf_check();
+    $u = current_user();
+    handle_action(function () use ($u) {
+        $id = Container::maintenance()->report((int)$u['id'], $_POST);
+        log_activity('ticket', 'Reported issue #' . $id);
+    }, 'Thank you. The issue was reported to the admin.');
+    redirect('maintenance.php');
 }

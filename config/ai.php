@@ -1,7 +1,4 @@
 <?php
-// ---- AI assistant settings ----
-// The assistant works out of the box with built-in answers from your database (no key needed).
-// To let Claude (Anthropic) write the answers, paste your API key below. The key stays on the server.
-// Get a key at https://console.anthropic.com/  (usage is billed by Anthropic).
-define('CLAUDE_API_KEY', '');
-define('CLAUDE_MODEL', 'claude-sonnet-5-5');
+// AI assistant settings now live in config/app.php (CLAUDE_API_KEY, CLAUDE_MODEL).
+// Put your key in config/local.php (git-ignored) or the CLAUDE_API_KEY environment variable, never here.
+require_once __DIR__ . '/app.php';

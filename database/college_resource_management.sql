@@ -4,7 +4,7 @@ CREATE DATABASE IF NOT EXISTS college_resource_management CHARACTER SET utf8mb4 
 USE college_resource_management;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS login_attempts, activity_log, feedback, marks, attendance_checkins, attendance_codes, leave_requests, holidays, notices, notes, attendance, timetable, faculty_subjects, timeslots, classrooms, students, faculty, subjects, semesters, courses, departments, settings, users;
+DROP TABLE IF EXISTS rate_limit_hits, password_resets, notifications, substitutions, maintenance_tickets, assets, room_bookings, login_attempts, activity_log, feedback, marks, attendance_checkins, attendance_codes, leave_requests, holidays, notices, notes, attendance, timetable, faculty_subjects, timeslots, classrooms, students, faculty, subjects, semesters, courses, departments, settings, users;
 SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE users (
@@ -52,6 +52,7 @@ CREATE TABLE subjects (
   code VARCHAR(20) NOT NULL UNIQUE,
   name VARCHAR(150) NOT NULL,
   credits TINYINT NOT NULL DEFAULT 3,
+  needs_lab TINYINT(1) NOT NULL DEFAULT 0,
   FOREIGN KEY (semester_id) REFERENCES semesters(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
@@ -231,12 +232,105 @@ CREATE TABLE IF NOT EXISTS activity_log (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS login_attempts (
+-- ---------------- Added in v9: bookings, inventory, maintenance, substitutions, notifications, resets, rate limits ----------------
+CREATE TABLE IF NOT EXISTS room_bookings (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  email VARCHAR(150) NOT NULL,
-  ip VARCHAR(45) NULL,
+  classroom_id INT NOT NULL,
+  requested_by INT NOT NULL,
+  title VARCHAR(160) NOT NULL,
+  purpose VARCHAR(255) NULL,
+  booking_date DATE NOT NULL,
+  start_time TIME NOT NULL,
+  end_time TIME NOT NULL,
+  attendees INT NOT NULL DEFAULT 1,
+  status ENUM('pending','approved','rejected','cancelled') NOT NULL DEFAULT 'pending',
+  admin_note VARCHAR(255) NULL,
+  decided_by INT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_booking_room_date (classroom_id, booking_date),
+  FOREIGN KEY (classroom_id) REFERENCES classrooms(id) ON DELETE CASCADE,
+  FOREIGN KEY (requested_by) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (decided_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS assets (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  asset_tag VARCHAR(40) NOT NULL UNIQUE,
+  name VARCHAR(120) NOT NULL,
+  category VARCHAR(60) NOT NULL,
+  classroom_id INT NULL,
+  status ENUM('working','needs_repair','under_repair','retired') NOT NULL DEFAULT 'working',
+  purchase_date DATE NULL,
+  warranty_until DATE NULL,
+  cost DECIMAL(10,2) NULL,
+  notes VARCHAR(255) NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (classroom_id) REFERENCES classrooms(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS maintenance_tickets (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  classroom_id INT NULL,
+  asset_id INT NULL,
+  reported_by INT NOT NULL,
+  title VARCHAR(160) NOT NULL,
+  description TEXT NULL,
+  priority ENUM('low','medium','high') NOT NULL DEFAULT 'medium',
+  status ENUM('open','in_progress','resolved','closed') NOT NULL DEFAULT 'open',
+  assigned_to VARCHAR(120) NULL,
+  resolution VARCHAR(255) NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  resolved_at DATETIME NULL,
+  KEY idx_ticket_status (status),
+  FOREIGN KEY (classroom_id) REFERENCES classrooms(id) ON DELETE SET NULL,
+  FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE SET NULL,
+  FOREIGN KEY (reported_by) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS substitutions (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  timetable_id INT NOT NULL,
+  sub_date DATE NOT NULL,
+  original_faculty_id INT NOT NULL,
+  substitute_faculty_id INT NOT NULL,
+  leave_id INT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_sub (timetable_id, sub_date),
+  FOREIGN KEY (timetable_id) REFERENCES timetable(id) ON DELETE CASCADE,
+  FOREIGN KEY (original_faculty_id) REFERENCES faculty(id) ON DELETE CASCADE,
+  FOREIGN KEY (substitute_faculty_id) REFERENCES faculty(id) ON DELETE CASCADE,
+  FOREIGN KEY (leave_id) REFERENCES leave_requests(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  message VARCHAR(255) NOT NULL,
+  link VARCHAR(255) NULL,
+  is_read TINYINT(1) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_notif_user (user_id, is_read),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  token_hash CHAR(64) NULL,
+  status ENUM('requested','issued','used','closed') NOT NULL DEFAULT 'requested',
+  expires_at DATETIME NULL,
+  used_at DATETIME NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_reset_token (token_hash),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS rate_limit_hits (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  bucket VARCHAR(40) NOT NULL,
+  hit_key VARCHAR(190) NOT NULL,
   created_at DATETIME NOT NULL,
-  KEY idx_attempts (email, created_at)
+  KEY idx_rate (bucket, hit_key, created_at)
 ) ENGINE=InnoDB;
 
 -- ---------------- Demo data (password for every demo user: "password") ----------------
@@ -284,6 +378,8 @@ INSERT INTO subjects (id, semester_id, code, name, credits) VALUES
  (10,3,'IT102','Web Technologies',4),
  (11,3,'IT103','Mathematics I',3);
 
+UPDATE subjects SET needs_lab = 1 WHERE code IN ('CE101', 'IT102');
+
 INSERT INTO faculty (id, user_id, department_id, designation, phone) VALUES
  (1,2,1,'Associate Professor','9825000001'),
  (2,3,1,'Assistant Professor','9825000002'),
@@ -326,3 +422,32 @@ INSERT INTO notices (author_id, title, body, audience) VALUES
  (1, 'Faculty meeting', 'All faculty members are requested to attend the department meeting on Friday at 3 PM.', 'faculty');
 INSERT INTO marks (student_id, subject_id, exam_name, marks, max_marks)
 SELECT st.id, s.id, 'Mid-1', 12 + ((st.id * 5 + s.id * 7) % 17), 30 FROM students st JOIN subjects s ON s.semester_id = st.semester_id;
+
+-- Demo data for v9: equipment, a booking, a maintenance ticket
+INSERT INTO assets (asset_tag, name, category, classroom_id, status, purchase_date, warranty_until, cost) VALUES
+ ('PRJ-001','Epson EB-X51 projector','Projector',1,'working','2024-06-10','2027-06-09',38500),
+ ('PRJ-002','Epson EB-X51 projector','Projector',2,'needs_repair','2024-06-10','2027-01-20',38500),
+ ('PRJ-003','BenQ MX560 projector','Projector',3,'working','2023-07-01','2026-12-31',31000),
+ ('SB-001','Interactive smart board 75"','Smart board',1,'working','2025-01-15','2028-01-14',145000),
+ ('AC-101','Split AC 2 ton','Air conditioner',1,'working','2022-04-05','2027-04-04',52000),
+ ('AC-102','Split AC 2 ton','Air conditioner',2,'working','2022-04-05','2027-04-04',52000),
+ ('PC-L1-01','Dell OptiPlex 7010 desktop','Computer',4,'working','2024-08-20','2027-08-19',61000),
+ ('PC-L1-02','Dell OptiPlex 7010 desktop','Computer',4,'working','2024-08-20','2027-08-19',61000),
+ ('PC-L1-03','Dell OptiPlex 7010 desktop','Computer',4,'under_repair','2024-08-20','2027-08-19',61000),
+ ('PC-L2-01','HP ProDesk 400 desktop','Computer',5,'working','2023-11-02','2026-11-01',54000),
+ ('NET-001','24-port network switch','Networking',4,'working','2024-08-20','2029-08-19',18500),
+ ('SPK-001','PA speaker system','Audio',NULL,'working','2021-02-11',NULL,24000);
+
+INSERT INTO maintenance_tickets (classroom_id, asset_id, reported_by, title, description, priority, status, assigned_to, created_at) VALUES
+ (2, 2, 2, 'Projector in LH-102 shows no picture', 'Lamp indicator blinks red after 5 minutes.', 'high', 'open', NULL, NOW() - INTERVAL 1 DAY),
+ (4, 9, 3, 'PC 3 in Lab-1 does not boot', 'Stuck on the BIOS screen.', 'medium', 'in_progress', 'IT support (Ravi)', NOW() - INTERVAL 2 DAY);
+INSERT INTO maintenance_tickets (classroom_id, asset_id, reported_by, title, priority, status, assigned_to, resolution, created_at, resolved_at) VALUES
+ (1, 5, 6, 'AC in LH-101 is leaking water', 'low', 'resolved', 'Maintenance (Suresh)', 'Drain pipe cleaned.', NOW() - INTERVAL 5 DAY, NOW() - INTERVAL 4 DAY);
+
+INSERT INTO room_bookings (classroom_id, requested_by, title, purpose, booking_date, start_time, end_time, attendees, status, decided_by) VALUES
+ (3, 2, 'Extra DBMS doubt session', 'Before mid-semester exam', CURDATE() + INTERVAL 2 DAY, '16:00:00', '17:00:00', 30, 'pending', NULL),
+ (1, 1, 'Department seminar: Careers in AI', 'Guest lecture', CURDATE() + INTERVAL 4 DAY, '16:00:00', '18:00:00', 55, 'approved', 1);
+INSERT INTO leave_requests (faculty_id, from_date, to_date, reason, status, admin_note) VALUES
+ (1, CURDATE() + INTERVAL 1 DAY, CURDATE() + INTERVAL 2 DAY, 'Paper presentation at a national conference', 'approved', 'Arrange substitutes');
+INSERT INTO leave_requests (faculty_id, from_date, to_date, reason, status) VALUES
+ (2, CURDATE() + INTERVAL 7 DAY, CURDATE() + INTERVAL 7 DAY, 'Family function', 'pending');
