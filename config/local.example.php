@@ -9,5 +9,6 @@ define('DB_PASS', '');
 
 define('APP_DEBUG', true);      // show error details while developing
 define('APP_DEMO', true);       // set to false before real use: hides the demo logins
+define('APP_URL', '');        // public address, e.g. https://crm.college.edu (used in password-reset links)
 
 // define('CLAUDE_API_KEY', 'sk-ant-...');   // optional: Claude-written answers in the AI assistant

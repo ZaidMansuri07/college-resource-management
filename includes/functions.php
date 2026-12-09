@@ -151,7 +151,9 @@ function crud(array $cfg) {
                     if (!empty($f['required']) && $v === '') throw new RuntimeException($f['label'] . ' is required.');
                     $vals[$k] = ($v === '' ? null : $v);
                 }
+                if (isset($cfg['validate'])) ($cfg['validate'])($vals);
                 $name = $email = $pass = '';
+                $acct = (($_POST['account_status'] ?? 'active') === 'inactive') ? 'inactive' : 'active';
                 if ($role) {
                     $name = trim($_POST['name'] ?? ''); $email = trim($_POST['email'] ?? ''); $pass = $_POST['password'] ?? '';
                     if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) throw new RuntimeException('A name and a valid email are required.');
@@ -162,10 +164,10 @@ function crud(array $cfg) {
                     if ($pid) {
                         $r = q1("SELECT user_id FROM $t WHERE id = ?", [$pid]);
                         $uid = $r['user_id'];
-                        $pdo->prepare("UPDATE users SET name = ?, email = ? WHERE id = ?")->execute([$name, $email, $uid]);
+                        $pdo->prepare("UPDATE users SET name = ?, email = ?, status = ? WHERE id = ?")->execute([$name, $email, $acct, $uid]);
                         if ($pass !== '') $pdo->prepare("UPDATE users SET password = ? WHERE id = ?")->execute([password_hash($pass, PASSWORD_DEFAULT), $uid]);
                     } else {
-                        $pdo->prepare("INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)")->execute([$name, $email, password_hash($pass, PASSWORD_DEFAULT), $role]);
+                        $pdo->prepare("INSERT INTO users (name, email, password, role, status) VALUES (?, ?, ?, ?, ?)")->execute([$name, $email, password_hash($pass, PASSWORD_DEFAULT), $role, $acct]);
                         $vals['user_id'] = $pdo->lastInsertId();
                     }
                 }
@@ -195,7 +197,7 @@ function crud(array $cfg) {
     if ($action === 'new' || $action === 'edit') {
         $row = [];
         if ($action === 'edit') {
-            $sql = $role ? "SELECT t.*, u.name, u.email FROM $t t JOIN users u ON u.id = t.user_id WHERE t.id = ?" : "SELECT * FROM $t WHERE id = ?";
+            $sql = $role ? "SELECT t.*, u.name, u.email, u.status AS account_status FROM $t t JOIN users u ON u.id = t.user_id WHERE t.id = ?" : "SELECT * FROM $t WHERE id = ?";
             $row = q1($sql, [$id]) ?: [];
         }
         echo '<div class="card"><div class="card-head"><h2>' . ($action === 'edit' ? 'Edit ' : 'Add ') . e(strtolower($cfg['singular'])) . '</h2></div>';
@@ -204,6 +206,8 @@ function crud(array $cfg) {
             echo '<label>Full name<input type="text" name="name" value="' . e($row['name'] ?? '') . '" required></label>';
             echo '<label>Email<input type="email" name="email" value="' . e($row['email'] ?? '') . '" required></label>';
             echo '<label>Password' . ($action === 'edit' ? ' <small>(leave blank to keep current)</small>' : '') . '<input type="password" name="password" minlength="8" autocomplete="new-password"' . ($action === 'edit' ? '' : ' required') . '></label>';
+            $st = $row['account_status'] ?? 'active';
+            echo '<label>Account<select name="account_status"><option value="active"' . ($st === 'active' ? ' selected' : '') . '>Active (can sign in)</option><option value="inactive"' . ($st === 'inactive' ? ' selected' : '') . '>Inactive (sign-in blocked)</option></select></label>';
         }
         foreach ($fields as $k => $f) {
             echo '<label>' . e($f['label']) . field_input($k, $f, $row[$k] ?? ($f['default'] ?? '')) . '</label>';

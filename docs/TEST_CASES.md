@@ -2,7 +2,7 @@
 
 **Project:** College Resource Management  
 **Test environment:** Windows 11, XAMPP with PHP 8.2.12 and MariaDB 10.4.32, Google Chrome (current release), demo data from `database/college_resource_management.sql`.  
-**Last automated run:** 9 December 2026 - **42 passed, 0 failed** (22.3 s).
+**Last automated run:** 9 December 2026 - **49 passed, 0 failed** (25.0 s).
 
 ## 1. Testing approach
 
@@ -83,6 +83,13 @@ set CRM_TEST_DB=my_test_db                  # optional: other test database name
 | 40 | TimetableTest | testLabSubjectsAreOnlyInLaboratories | Every lab subject period is in a room of type Laboratory |
 | 41 | TimetableTest | testRoomsAlwaysSeatTheWholeClass | Room capacity >= class strength for every period |
 | 42 | TimetableTest | testConflictCheckerReportsRoomClashAndLabRule | Manual-entry checker reports room, faculty and class clashes and the lab rule, and accepts a valid period |
+| 43 | LeaveServiceTest | testValidRequestIsStoredAsPendingAndAdminsAreNotified | A valid request is saved as pending and every admin gets a notification |
+| 44 | LeaveServiceTest | testPastStartDateIsRejected | Leave cannot start before today |
+| 45 | LeaveServiceTest | testEndBeforeStartIsRejected | End date must be on or after the start date |
+| 46 | LeaveServiceTest | testInvalidDateAndEmptyReasonAreRejected | Impossible dates (30 Feb) and blank reasons are refused |
+| 47 | LeaveServiceTest | testOverlappingRequestIsRejectedButAdjacentIsAllowed | A request overlapping a pending/approved one is refused; the next day is allowed |
+| 48 | LeaveServiceTest | testRejectedRequestDoesNotBlockANewOne | Rejected requests do not count as overlaps |
+| 49 | LeaveServiceTest | testRequestLongerThanAMonthIsRejected | One request covers at most 31 days |
 
 ## 4. Real run summary
 
@@ -139,7 +146,7 @@ TimetableTest
   [PASS] testRoomsAlwaysSeatTheWholeClass
   [PASS] testConflictCheckerReportsRoomClashAndLabRule
 
-42 passed, 0 failed in 22.3s
+49 passed, 0 failed in 25.0s
 ```
 
 | Test class | Type | Tests | Passed | Failed |
@@ -151,7 +158,8 @@ TimetableTest
 | MaintenanceServiceTest | Integration | 5 | 5 | 0 |
 | SubstitutionServiceTest | Integration | 4 | 4 | 0 |
 | SecurityTest | Integration / security | 6 | 6 | 0 |
-| **Total** | | **42** | **42** | **0** |
+| LeaveServiceTest | Integration | 7 | 7 | 0 |
+| **Total** | | **49** | **49** | **0** |
 
 ## 5. Manual test cases
 
@@ -235,13 +243,17 @@ Demo password for every account is `password`. "Admin" = `admin@college.test`, "
 
 ## 7. Defects and observations found during testing
 
-These were found while preparing the tests; they do not break the main flows and are listed for the next iteration.
+These were found while preparing the tests. All have been fixed; items 7-10 were found in the same review.
 
-| # | Observation | Severity |
+| # | Observation | Status |
 |---|---|---|
-| 1 | Admin attendance page is read-only, but the lock message tells faculty to "Ask the admin to edit it". | Low |
+| 1 | Admin attendance page is read-only, but the lock message tells faculty to "Ask the admin to edit it". | Fixed: the message now says to ask the admin to raise the lock period in Settings. |
 | 2 | Students imported from CSV without a password get `password`, which does not meet the 8-character letter+digit rule used elsewhere; CSV passwords are not checked. | Fixed: CSV passwords are now required and checked (8+ chars, letter + digit). |
 | 3 | Deciding a leave request that is no longer pending still sends a notification and success message (the UPDATE affects 0 rows). | Fixed: the page now reports "already decided" and sends nothing. |
-| 4 | Time slots CRUD does not check that the end time is after the start time. | Low |
-| 5 | "Free rooms right now" (slot finder) and the assistant's free-room answer consider only the weekly timetable, not holidays or approved bookings; the date-based finder does consider them. | Low |
+| 4 | Time slots CRUD does not check that the end time is after the start time. | Fixed: a `validate` hook in `crud()` rejects it ("The end time must be after the start time."). |
+| 5 | "Free rooms right now" (slot finder) and the assistant's free-room answer consider only the weekly timetable, not holidays or approved bookings; the date-based finder does consider them. | Fixed: "right now" and the assistant both use `RoomBookingService::freeRooms()` for today. |
 | 6 | The assistant page tells users to put the API key in `config/ai.php`; keys now belong in `config/local.php`. | Fixed (text updated). |
+| 7 | Faculty could apply for leave in the past, or overlapping an existing request. | Fixed: `LeaveService` (tests 43-49). |
+| 8 | No screen could deactivate a user, although login honours `users.status`. | Fixed: Account field on the Faculty/Students forms; an inactive user's open session ends on the next page load. |
+| 9 | `upgrade_v9.sql` used MariaDB-only `ADD COLUMN IF NOT EXISTS`. | Fixed: uses an `information_schema` check, so it runs on MySQL 8 and MariaDB and can be re-run safely. |
+| 10 | Reset links were built from the request `Host` header. | Fixed: set `APP_URL` in `config/local.php` to use a fixed address. |

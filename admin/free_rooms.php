@@ -5,10 +5,10 @@ $pageTitle = 'Free rooms';
 include __DIR__ . '/../includes/header.php';
 
 $slotId = (int)($_GET['slot'] ?? 0);
-$msg = '';
+$msg = ''; $nowSlot = null;
 if (isset($_GET['now'])) {
-    $row = q1("SELECT id FROM timeslots WHERE day = ? AND start_time <= ? AND end_time > ? LIMIT 1", [date('D'), date('H:i:s'), date('H:i:s')]);
-    if ($row) { $slotId = (int)$row['id']; } else { $msg = 'No lecture slot is running at this moment. Pick a slot below.'; }
+    $row = q1("SELECT id, start_time, end_time FROM timeslots WHERE day = ? AND start_time <= ? AND end_time > ? LIMIT 1", [date('D'), date('H:i:s'), date('H:i:s')]);
+    if ($row) { $slotId = (int)$row['id']; $nowSlot = $row; } else { $msg = 'No lecture slot is running at this moment. Pick a slot below.'; }
 }
 $slots = q("SELECT id, day, start_time, end_time FROM timeslots ORDER BY FIELD(day,'Mon','Tue','Wed','Thu','Fri','Sat'), start_time");
 if ($msg) echo '<div class="alert alert-info">' . e($msg) . '</div>';
@@ -22,7 +22,13 @@ if ($msg) echo '<div class="alert alert-info">' . e($msg) . '</div>';
 </form>
 <?php
 if ($slotId) {
-    $free = q("SELECT name, capacity, type FROM classrooms WHERE id NOT IN (SELECT classroom_id FROM timetable WHERE timeslot_id = ?) ORDER BY capacity, name", [$slotId]);
+    if ($nowSlot) {
+        // Right now: today's real situation (holidays cancel lectures, approved bookings take rooms).
+        $free = \App\Services\Container::bookings()->freeRooms(date('Y-m-d'), $nowSlot['start_time'], $nowSlot['end_time']);
+        echo '<div class="alert alert-info">Showing today, ' . e(date('d M')) . ' ' . hhmm($nowSlot['start_time']) . '-' . hhmm($nowSlot['end_time']) . ': weekly lectures, holidays and approved bookings are all checked.</div>';
+    } else {
+        $free = q("SELECT name, capacity, type FROM classrooms WHERE id NOT IN (SELECT classroom_id FROM timetable WHERE timeslot_id = ?) ORDER BY capacity, name", [$slotId]);
+    }
     $busy = q("SELECT c.name, u.name AS fac, CONCAT(co.name, ' ', sem.name) AS cls FROM timetable t JOIN classrooms c ON c.id = t.classroom_id JOIN faculty f ON f.id = t.faculty_id JOIN users u ON u.id = f.user_id JOIN semesters sem ON sem.id = t.semester_id JOIN courses co ON co.id = sem.course_id WHERE t.timeslot_id = ? ORDER BY c.name", [$slotId]);
 ?>
 <div class="grid-2">

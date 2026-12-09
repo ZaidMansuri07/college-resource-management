@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
-if (!current_user()) { redirect(url('login.php')); }
+require_login();
 $pageTitle = 'Assistant';
 $noChatWidget = true;
 include __DIR__ . '/includes/header.php';

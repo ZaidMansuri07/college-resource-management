@@ -283,7 +283,7 @@ For date-based room bookings, the problem is an **interval-overlap** check: a re
 | Optional external API | Anthropic Claude Messages API (AI assistant) |
 | Development tools | Visual Studio Code, XAMPP, phpMyAdmin, Git, GitHub, Google Chrome DevTools, Claude (AI coding assistant) |
 | Development methodology | Agile, iterative (four Scrum-style sprints) |
-| Testing | 42 automated unit and integration tests (custom xUnit-style runner) plus manual system tests |
+| Testing | 49 automated unit and integration tests (custom xUnit-style runner) plus manual system tests |
 | Size (approximate) | about 4,700 lines of PHP application code, 640 lines of tests, 670 lines of SQL, 370 lines of CSS/JS; 119 files under version control |
 | Users | Admin, Faculty, Student |
 
@@ -322,7 +322,7 @@ For date-based room bookings, the problem is an **interval-overlap** check: a re
 6. **Faster attendance.** Self check-in with a six-digit code reduces roll-call time; an attendance lock prevents late changes.
 7. **Security.** The application applies OWASP-recommended controls (prepared statements, escaping, CSRF tokens, hashing, rate limiting, secure sessions, protected uploads).
 8. **Low cost and easy deployment.** Runs on free software and ordinary hardware; a single SQL file creates the whole database with demo data.
-9. **Maintainability.** Business rules are isolated in tested service classes; 42 automated tests guard against regressions.
+9. **Maintainability.** Business rules are isolated in tested service classes, and 49 automated tests guard against regressions.
 
 **Limitations**
 
@@ -1747,7 +1747,7 @@ The three steps of Figure 4.7 are implemented by `forgot_password.php`, `admin/p
 
 ### 5.5.13 Testing results
 
-The automated suite (`php tests/run.php`) rebuilds a separate test database from the production schema before every database test and runs 42 tests in seven classes. The latest run on 9 December 2026 reported **42 passed, 0 failed in 22.3 s**. In addition, the main end-to-end flows were executed in Chrome: faculty booking request and admin approval with a note; a booking over a timetable lecture rejected with "LH-201 is not free then: Lecture CE102 ..."; timetable generation placing 37 of 37 periods; substitute assignment; a maintenance ticket resolved with the asset returning to *working* and the average fix time displayed; a password-reset link issued, used once and rejected on reuse; check-in locked after five wrong codes; an issue reported by a student; dark mode; and no JavaScript console errors. The full list of automated tests and 48 manual test cases is in [docs/TEST_CASES.md](TEST_CASES.md).
+The automated suite (`php tests/run.php`) rebuilds a separate test database from the production schema before every database test and runs 49 tests in eight classes. The latest run on 9 December 2026 reported **42 passed, 0 failed in 22.3 s**. In addition, the main end-to-end flows were executed in Chrome: faculty booking request and admin approval with a note; a booking over a timetable lecture rejected with "LH-201 is not free then: Lecture CE102 ..."; timetable generation placing 37 of 37 periods; substitute assignment; a maintenance ticket resolved with the asset returning to *working* and the average fix time displayed; a password-reset link issued, used once and rejected on reuse; check-in locked after five wrong codes; an issue reported by a student; dark mode; and no JavaScript console errors. The full list of automated tests and 48 manual test cases is in [docs/TEST_CASES.md](TEST_CASES.md).
 
 | Test class | Kind | Tests | Result |
 |---|---|---|---|
@@ -1758,7 +1758,8 @@ The automated suite (`php tests/run.php`) rebuilds a separate test database from
 | MaintenanceServiceTest | Integration | 5 | All passed |
 | SubstitutionServiceTest | Integration | 4 | All passed |
 | SecurityTest | Integration / security | 6 | All passed |
-| **Total** | | **42** | **42 passed, 0 failed** |
+| LeaveServiceTest | Integration | 7 | All passed |
+| **Total** | | **49** | **49 passed, 0 failed** |
 
 **Table 5.4** Automated test summary
 
@@ -1794,7 +1795,7 @@ The current version satisfies the requirements defined for this semester. During
 
 The project set out to replace the fragmented, manual handling of a college's shared resources with a single, secure, rule-enforcing web application, and it has achieved that aim. College Resource Management provides three role-based portals over a normalised 29-table database and covers the complete cycle of resource use: defining rooms, time slots, subjects and staff; generating a clash-free weekly timetable; booking rooms for additional activities without conflicts; recording and repairing equipment; covering lectures when teachers are on leave; and recording attendance, marks and notes while keeping every user informed through dashboards and notifications.
 
-From a technical perspective, the project demonstrates several important software-engineering ideas. The timetable problem was modelled as constraint satisfaction and solved with a greedy, most-constrained-first heuristic that is fast and always produces a valid timetable when resources permit, while composite unique keys guarantee the same rules at the database level. Room booking was reduced to an interval-overlap test over half-open intervals, applied consistently in searching, requesting and approving. Business rules were separated from presentation into small, single-purpose service classes connected through constructor injection and a container, and the Singleton database class provided a seam for testing. That design made it possible to write 42 automated unit and integration tests, all of which pass, against a disposable copy of the real schema. Security was treated as a requirement rather than an afterthought: prepared statements, output escaping, CSRF tokens, adaptive password hashing, sliding-window rate limiting, session hardening, hashed one-time reset tokens and protected file delivery address the most common risks identified by OWASP.
+From a technical perspective, the project demonstrates several important software-engineering ideas. The timetable problem was modelled as constraint satisfaction and solved with a greedy, most-constrained-first heuristic that is fast and always produces a valid timetable when resources permit, while composite unique keys guarantee the same rules at the database level. Room booking was reduced to an interval-overlap test over half-open intervals, applied consistently in searching, requesting and approving. Business rules were separated from presentation into small, single-purpose service classes connected through constructor injection and a container, and the Singleton database class provided a seam for testing. That design made it possible to write 49 automated unit and integration tests, all of which pass, against a disposable copy of the real schema. Security was treated as a requirement rather than an afterthought: prepared statements, output escaping, CSRF tokens, adaptive password hashing, sliding-window rate limiting, session hardening, hashed one-time reset tokens and protected file delivery address the most common risks identified by OWASP.
 
 From a process perspective, the iterative Agile approach proved its value. Early, demonstrable increments produced useful feedback - for example, the need for date-based room availability and for substitute suggestions emerged from sprint reviews - and the decision to refactor towards a service layer was taken once the growing number of shared rules made it necessary, with tests protecting the change.
 

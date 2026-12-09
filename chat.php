@@ -3,7 +3,7 @@ require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/chatbot.php';
 while (ob_get_level() > 0) { ob_end_clean(); }
 header('Content-Type: application/json; charset=utf-8');
-if (!current_user()) { http_response_code(401); echo json_encode(['reply' => 'Your session ended. Please sign in again.']); exit; }
+if (!active_user()) { http_response_code(401); echo json_encode(['reply' => 'Your session ended. Please sign in again.']); exit; }
 $in = json_decode(file_get_contents('php://input'), true);
 if (!is_array($in) || !hash_equals($_SESSION['csrf'] ?? '', (string)($in['csrf'] ?? ''))) { http_response_code(419); echo json_encode(['reply' => 'Please refresh the page and try again.']); exit; }
 $msg = trim((string)($in['message'] ?? ''));

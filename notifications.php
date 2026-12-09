@@ -3,7 +3,7 @@
  * Any signed-in user: list of in-app notifications. Opening the page marks them as read.
  */
 require_once __DIR__ . '/includes/auth.php';
-if (!current_user()) redirect(url('login.php'));
+require_login();
 
 use App\Services\Container;
 

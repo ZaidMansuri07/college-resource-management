@@ -63,6 +63,11 @@ final class Container
         return self::$made[__FUNCTION__] ??= new TimetableGenerator(self::db());
     }
 
+    public static function leaves(): LeaveService
+    {
+        return self::$made[__FUNCTION__] ??= new LeaveService(self::db(), self::notifications());
+    }
+
     public static function rateLimiter(): RateLimiter
     {
         return self::$made[__FUNCTION__] ??= new RateLimiter(self::db());

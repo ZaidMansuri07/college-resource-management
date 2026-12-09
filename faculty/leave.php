@@ -6,16 +6,13 @@ $fid = (int)($f['id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $fid) {
     csrf_check();
-    $from = $_POST['from_date'] ?? ''; $to = $_POST['to_date'] ?? ''; $reason = trim($_POST['reason'] ?? '');
-    $okDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $to);
-    if (!$okDate || $to < $from) {
-        flash('error', 'Choose a valid date range.');
-    } elseif ($reason === '') {
-        flash('error', 'Please give a reason.');
-    } else {
-        $pdo->prepare("INSERT INTO leave_requests (faculty_id, from_date, to_date, reason) VALUES (?, ?, ?, ?)")->execute([$fid, $from, $to, $reason]);
+    $from = (string)($_POST['from_date'] ?? ''); $to = (string)($_POST['to_date'] ?? '');
+    try {
+        \App\Services\Container::leaves()->apply($fid, $from, $to, (string)($_POST['reason'] ?? ''));
         log_activity('leave', 'Applied ' . $from . ' to ' . $to);
         flash('success', 'Leave request sent to the admin.');
+    } catch (\App\Core\ValidationException $ex) {
+        flash('error', $ex->getMessage());
     }
     redirect('leave.php');
 }
@@ -25,8 +22,8 @@ $rows = $fid ? q("SELECT * FROM leave_requests WHERE faculty_id = ? ORDER BY id 
 ?>
 <div class="card"><div class="card-head"><h2>Apply for leave</h2></div>
 <form method="post" class="form-grid"><?= csrf_field() ?>
-  <label>From<input type="date" name="from_date" value="<?= date('Y-m-d') ?>" required></label>
-  <label>To<input type="date" name="to_date" value="<?= date('Y-m-d') ?>" required></label>
+  <label>From<input type="date" name="from_date" value="<?= date('Y-m-d') ?>" min="<?= date('Y-m-d') ?>" required></label>
+  <label>To<input type="date" name="to_date" value="<?= date('Y-m-d') ?>" min="<?= date('Y-m-d') ?>" required></label>
   <label style="grid-column:1/-1">Reason<input type="text" name="reason" maxlength="255" required></label>
   <div class="form-actions"><button class="btn btn-primary" type="submit">Send request</button></div>
 </form></div>

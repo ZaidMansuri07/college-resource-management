@@ -107,5 +107,13 @@ CREATE TABLE IF NOT EXISTS rate_limit_hits (
 -- @@V9TABLES-END
 
 -- Lab subjects are scheduled only in rooms of type "Laboratory" (MariaDB / XAMPP syntax).
-ALTER TABLE subjects ADD COLUMN IF NOT EXISTS needs_lab TINYINT(1) NOT NULL DEFAULT 0 AFTER credits;
+-- Works on both MariaDB and MySQL 8 (MySQL has no ADD COLUMN IF NOT EXISTS).
+SET @has_col := (SELECT COUNT(*) FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'subjects' AND COLUMN_NAME = 'needs_lab');
+SET @sql := IF(@has_col = 0,
+               'ALTER TABLE subjects ADD COLUMN needs_lab TINYINT(1) NOT NULL DEFAULT 0 AFTER credits',
+               'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 DROP TABLE IF EXISTS login_attempts;

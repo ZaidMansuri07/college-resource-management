@@ -6,8 +6,7 @@
  */
 require_once __DIR__ . '/includes/auth.php';
 
-$u = current_user();
-if (!$u) redirect(url('login.php'));
+$u = require_login();
 
 $note = q1("SELECT n.*, s.semester_id, f.user_id AS owner_user FROM notes n JOIN subjects s ON s.id = n.subject_id JOIN faculty f ON f.id = n.faculty_id WHERE n.id = ?", [(int)($_GET['id'] ?? 0)]);
 $allowed = false;

@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $dbError === '') {
     } elseif (holiday_title($date)) {
         flash('error', date('d M Y', strtotime($date)) . ' is a holiday (' . holiday_title($date) . '). Attendance cannot be marked.');
     } elseif ((strtotime(date('Y-m-d')) - strtotime($date)) / 86400 > (int)setting('attendance_lock_days', 7)) {
-        flash('error', 'Attendance older than ' . (int)setting('attendance_lock_days', 7) . ' days is locked. Ask the admin to edit it or change the lock in Settings.');
+        flash('error', 'Attendance older than ' . (int)setting('attendance_lock_days', 7) . ' days is locked. Ask the admin to raise the lock period in Settings if a correction is needed.');
     } else {
         try {
             $validRows = q("SELECT id FROM students WHERE semester_id = ?", [$curSubject['semester_id']]);

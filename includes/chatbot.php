@@ -38,9 +38,10 @@ function chat_notice_lines($n = 3) {
     return $out;
 }
 function chat_free_rooms_now() {
-    $row = q1("SELECT id FROM timeslots WHERE day = ? AND start_time <= ? AND end_time > ? LIMIT 1", [date('D'), date('H:i:s'), date('H:i:s')]);
+    $row = q1("SELECT start_time, end_time FROM timeslots WHERE day = ? AND start_time <= ? AND end_time > ? LIMIT 1", [date('D'), date('H:i:s'), date('H:i:s')]);
     if (!$row) return null;
-    return q("SELECT name, capacity, type FROM classrooms WHERE id NOT IN (SELECT classroom_id FROM timetable WHERE timeslot_id = ?) ORDER BY capacity, name", [(int)$row['id']]);
+    // Same rules as booking: weekly lectures, today's holidays and approved bookings.
+    return \App\Services\Container::bookings()->freeRooms(date('Y-m-d'), $row['start_time'], $row['end_time']);
 }
 
 // ---------- Facts given to Claude (only the signed-in user's own data) ----------

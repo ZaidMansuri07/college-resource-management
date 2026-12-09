@@ -27,8 +27,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $token = $resets->issue((int)$row['id']);
             $linkFor = $row['name'];
         }
-        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-        $link = $scheme . '://' . $_SERVER['HTTP_HOST'] . url('reset_password.php?token=' . $token);
+        if (APP_URL !== '') {
+            $link = rtrim(APP_URL, '/') . '/reset_password.php?token=' . $token;
+        } else {
+            $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+            $link = $scheme . '://' . $_SERVER['HTTP_HOST'] . url('reset_password.php?token=' . $token);
+        }
         log_activity('password_reset', 'Reset link issued for ' . $linkFor);
     } catch (ValidationException $ex) {
         flash('error', $ex->getMessage());

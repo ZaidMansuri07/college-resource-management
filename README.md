@@ -166,7 +166,7 @@ Then open `http://localhost:8000`. Always pass `router.php`: the built-in server
 
 ### Upgrading an existing v8 database
 
-If you already have the database from version 8 and want to keep its data, run `database/upgrade_v9.sql` once (phpMyAdmin > SQL, or `mysql -u root < database\upgrade_v9.sql`). It adds the v9 tables (`room_bookings`, `assets`, `maintenance_tickets`, `substitutions`, `notifications`, `password_resets`, `rate_limit_hits`), the `subjects.needs_lab` column, and removes the old `login_attempts` table. It adds no demo rows. Note: the `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` line is MariaDB syntax (XAMPP); on MySQL 8 run that statement without `IF NOT EXISTS`. A v7 database must first be upgraded with `database/upgrade_v8.sql`. A fresh install only needs the main SQL file.
+If you already have the database from version 8 and want to keep its data, run `database/upgrade_v9.sql` once (phpMyAdmin > SQL, or `mysql -u root < database\upgrade_v9.sql`). It adds the v9 tables (`room_bookings`, `assets`, `maintenance_tickets`, `substitutions`, `notifications`, `password_resets`, `rate_limit_hits`), the `subjects.needs_lab` column, and removes the old `login_attempts` table. It adds no demo rows. It works on both MariaDB and MySQL 8 and is safe to run twice. A v7 database must first be upgraded with `database/upgrade_v8.sql`. A fresh install only needs the main SQL file.
 
 ### Configuration reference (`config/app.php`, overridable in `config/local.php`)
 
@@ -177,6 +177,7 @@ If you already have the database from version 8 and want to keep its data, run `
 | `APP_DEBUG` | `false` | Show error details (development only) |
 | `APP_DEMO` | `true` | Show demo logins on the sign-in page; set to `false` for real use |
 | `SESSION_IDLE_MINUTES` | `30` | Automatic sign-out after inactivity |
+| `APP_URL` | empty | Public address (e.g. `https://crm.college.edu`) used in password-reset links; empty = current host |
 | `CLAUDE_API_KEY` | empty | Optional; enables Claude answers in the assistant |
 | `CLAUDE_MODEL` | `claude-sonnet-5-5` | Model id sent to the Messages API |
 
@@ -218,10 +219,10 @@ php tests/run.php Booking    # only test classes whose name contains "Booking"
 Latest run (9 December 2026, PHP 8.2.12, MariaDB 10.4.32):
 
 ```text
-42 passed, 0 failed in 22.3s
+49 passed, 0 failed in 25.0s
 ```
 
-The suite covers attendance maths, time ranges, room-booking clash rules, timetable generation (no double booking, lab rule, capacity), maintenance lifecycle, substitutions, the password-reset flow and rate limiting. Details are in [docs/TEST_CASES.md](docs/TEST_CASES.md). The exit code is 0 when everything passes, so the runner can be used in CI.
+The suite covers attendance maths, time ranges, room-booking clash rules, timetable generation (no double booking, lab rule, capacity), maintenance lifecycle, substitutions, leave validation, the password-reset flow and rate limiting. Details are in [docs/TEST_CASES.md](docs/TEST_CASES.md). The exit code is 0 when everything passes, so the runner can be used in CI.
 
 ## Project structure
 
@@ -251,7 +252,7 @@ college-resource-management/
 │   │                       NotificationService, UtilisationService, TimetableGenerator, TimetableConflictChecker,
 │   │                       AttendancePlanner, TimeRange, Container
 │   └── autoload.php        PSR-4 style autoloader (no Composer needed)
-├── tests/                  Test runner, base TestCase, 7 test classes (42 tests)
+├── tests/                  Test runner, base TestCase, 8 test classes (49 tests)
 ├── uploads/notes/          Uploaded notes (direct access denied; served by download.php)
 ├── preview/index.html      Static visual preview of the v8 interface
 ├── login.php, logout.php, forgot_password.php, reset_password.php
