@@ -280,3 +280,19 @@ td > .chip + .chip { margin-top: 3px; }
 [data-theme="dark"] a { color: #5fcfbc; }
 [data-theme="dark"] .login-form { background: var(--paper); }
 @media (max-width: 600px) { .hbars .hbar { grid-template-columns: 100px 1fr 44px; } .chat-box:not(.embedded) { right: 8px; bottom: 70px; } }
+
+/* ---------- v9: resource management ---------- */
+.badge.info { background: #e3eefc; color: #1f4d8f; }
+.badge.muted { background: #eef2f0; color: var(--muted); }
+.span-all { grid-column: 1 / -1; }
+.bell { position: relative; text-decoration: none; font-weight: 600; font-size: 14px; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; }
+.bell:hover { border-color: var(--chalk); }
+.bell-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 5px; border-radius: 99px; background: var(--danger); color: #fff; font-size: 12px; }
+.notice-line.unread { border-left: 3px solid var(--saffron); padding-left: 10px; }
+.room-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 12px; }
+.room-card { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; background: var(--card); }
+.ticket-form { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-width: 260px; }
+.ticket-form select, .ticket-form input { width: auto; flex: 1 1 110px; padding: 5px 8px; font-size: 13px; }
+.login-help { text-align: center; margin: 14px 0 0; font-size: 14px; }
+[data-theme="dark"] .bell { color: var(--ink); border-color: #38534a; }
+[data-theme="dark"] .badge.muted { background: #1b2d27; }

@@ -14,7 +14,7 @@ $notes = q("SELECT n.*, CONCAT(sb.code, ' - ', sb.name) AS subject, u.name AS fa
   <article class="note"><h3><?= e($n['title']) ?></h3>
     <span class="muted"><?= e($n['subject']) ?> · <?= e($n['faculty']) ?> · <?= e(date('d M Y', strtotime($n['created_at']))) ?></span>
     <p><?= e($n['description']) ?></p>
-    <a class="btn btn-sm" href="<?= url('uploads/notes/' . $n['file_name']) ?>" download="<?= e($n['original_name']) ?>">Download</a>
+    <a class="btn btn-sm" href="<?= url('download.php?id=' . (int)$n['id']) ?>">Download</a>
   </article>
 <?php endforeach; ?>
 </div>

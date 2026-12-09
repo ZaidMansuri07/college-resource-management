@@ -155,7 +155,7 @@ function crud(array $cfg) {
                 if ($role) {
                     $name = trim($_POST['name'] ?? ''); $email = trim($_POST['email'] ?? ''); $pass = $_POST['password'] ?? '';
                     if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) throw new RuntimeException('A name and a valid email are required.');
-                    if (!$pid && strlen($pass) < 6) throw new RuntimeException('Password must be at least 6 characters.');
+                    if (!$pid || $pass !== '') \App\Services\PasswordResetService::assertStrongPassword($pass, $pass);
                 }
                 $pdo->beginTransaction();
                 if ($role) {
@@ -203,7 +203,7 @@ function crud(array $cfg) {
         if ($role) {
             echo '<label>Full name<input type="text" name="name" value="' . e($row['name'] ?? '') . '" required></label>';
             echo '<label>Email<input type="email" name="email" value="' . e($row['email'] ?? '') . '" required></label>';
-            echo '<label>Password' . ($action === 'edit' ? ' <small>(leave blank to keep current)</small>' : '') . '<input type="password" name="password" minlength="6" autocomplete="new-password"' . ($action === 'edit' ? '' : ' required') . '></label>';
+            echo '<label>Password' . ($action === 'edit' ? ' <small>(leave blank to keep current)</small>' : '') . '<input type="password" name="password" minlength="8" autocomplete="new-password"' . ($action === 'edit' ? '' : ' required') . '></label>';
         }
         foreach ($fields as $k => $f) {
             echo '<label>' . e($f['label']) . field_input($k, $f, $row[$k] ?? ($f['default'] ?? '')) . '</label>';
@@ -243,8 +243,7 @@ function render_profile() {
             } else {
                 $row = q1("SELECT password FROM users WHERE id = ?", [$u['id']]);
                 if (!password_verify($_POST['current'] ?? '', $row['password'])) throw new RuntimeException('Current password is incorrect.');
-                if (strlen($_POST['new'] ?? '') < 6) throw new RuntimeException('New password must be at least 6 characters.');
-                if (($_POST['new'] ?? '') !== ($_POST['confirm'] ?? '')) throw new RuntimeException('New passwords do not match.');
+                \App\Services\PasswordResetService::assertStrongPassword((string)($_POST['new'] ?? ''), (string)($_POST['confirm'] ?? ''));
                 $pdo->prepare("UPDATE users SET password = ? WHERE id = ?")->execute([password_hash($_POST['new'], PASSWORD_DEFAULT), $u['id']]);
                 flash('success', 'Password changed.');
             }
@@ -265,7 +264,7 @@ function render_profile() {
     }
     echo '<label>Phone<input type="text" name="phone" value="' . e($p['phone'] ?? '') . '"></label><div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div></form></div>';
     echo '<div class="card"><div class="card-head"><h2>Change password</h2></div><form method="post" class="form-grid one">' . csrf_field() . '<input type="hidden" name="do" value="pass">';
-    echo '<label>Current password<input type="password" name="current" required></label><label>New password<input type="password" name="new" minlength="6" required></label><label>Confirm new password<input type="password" name="confirm" minlength="6" required></label>';
+    echo '<label>Current password<input type="password" name="current" required></label><label>New password <small>(8+ characters, a letter and a number)</small><input type="password" name="new" minlength="8" required autocomplete="new-password"></label><label>Confirm new password<input type="password" name="confirm" minlength="8" required autocomplete="new-password"></label>';
     echo '<div class="form-actions"><button class="btn btn-primary" type="submit">Change password</button></div></form></div></div>';
 }
 

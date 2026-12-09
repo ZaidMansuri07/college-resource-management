@@ -17,8 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $u = current_user();
             $row = q1("SELECT password FROM users WHERE id = ?", [$u['id']]);
             if (!password_verify($_POST['current'] ?? '', $row['password'])) throw new RuntimeException('Current password is incorrect.');
-            if (strlen($_POST['new'] ?? '') < 6) throw new RuntimeException('New password must be at least 6 characters.');
-            if ($_POST['new'] !== ($_POST['confirm'] ?? '')) throw new RuntimeException('New passwords do not match.');
+            \App\Services\PasswordResetService::assertStrongPassword((string)($_POST['new'] ?? ''), (string)($_POST['confirm'] ?? ''));
             $pdo->prepare("UPDATE users SET password = ? WHERE id = ?")->execute([password_hash($_POST['new'], PASSWORD_DEFAULT), $u['id']]);
             flash('success', 'Password changed.');
         }
@@ -41,8 +40,8 @@ include __DIR__ . '/../includes/header.php';
   <div class="card"><div class="card-head"><h2>Change your password</h2></div>
     <form method="post" class="form-grid one"><?= csrf_field() ?><input type="hidden" name="do" value="password">
       <label>Current password<input type="password" name="current" required></label>
-      <label>New password<input type="password" name="new" minlength="6" required></label>
-      <label>Confirm new password<input type="password" name="confirm" minlength="6" required></label>
+      <label>New password <small>(8+ characters, a letter and a number)</small><input type="password" name="new" minlength="8" required autocomplete="new-password"></label>
+      <label>Confirm new password<input type="password" name="confirm" minlength="8" required autocomplete="new-password"></label>
       <div class="form-actions"><button class="btn btn-primary" type="submit">Change password</button></div>
     </form></div>
 </div>

@@ -8,7 +8,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($id && in_array($dec, ['approved', 'rejected'], true)) {
         $pdo->prepare("UPDATE leave_requests SET status = ?, admin_note = ? WHERE id = ? AND status = 'pending'")->execute([$dec, trim($_POST['note'] ?? ''), $id]);
         log_activity('leave', 'Leave #' . $id . ' ' . $dec);
-        flash('success', 'Leave request ' . $dec . '.');
+        $fUser = (int)qv("SELECT f.user_id FROM leave_requests l JOIN faculty f ON f.id = l.faculty_id WHERE l.id = ?", [$id]);
+        if ($fUser) \App\Services\Container::notifications()->send($fUser, 'Your leave request was ' . $dec . '.', 'faculty/leave.php');
+        flash('success', 'Leave request ' . $dec . '.' . ($dec === 'approved' ? ' Now arrange substitutes for the missed lectures.' : ''));
+        if ($dec === 'approved') redirect('substitutions.php?leave=' . $id);
     }
     redirect('leaves.php');
 }
@@ -27,6 +30,7 @@ $rows = q("SELECT l.*, u.name FROM leave_requests l JOIN faculty f ON f.id = l.f
         <input type="text" name="note" placeholder="Note (optional)" style="width:150px">
         <button class="btn btn-sm btn-primary" name="decision" value="approved" type="submit">Approve</button>
         <button class="btn btn-sm btn-danger" name="decision" value="rejected" type="submit">Reject</button></form>
+    <?php elseif ($r['status'] === 'approved'): ?><a class="btn btn-sm" href="substitutions.php?leave=<?= (int)$r['id'] ?>">Substitutes</a>
     <?php else: ?><span class="muted">Done</span><?php endif; ?></td></tr>
   <?php endforeach; ?></tbody></table></div></div>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

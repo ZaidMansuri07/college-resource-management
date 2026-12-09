@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$sem || !$sub || !$fac || !$room || !$slot) $msg = 'Please fill every field.';
         elseif (!$subRow || (int)$subRow['semester_id'] !== $sem) $msg = 'Choose a subject that belongs to the selected class.';
         elseif (!q1("SELECT 1 FROM faculty_subjects WHERE faculty_id = ? AND subject_id = ?", [$fac, $sub])) $msg = 'This faculty member is not assigned to the subject. Assign it first under Faculty subjects.';
-        else $msg = tt_conflict($sem, $fac, $room, $slot);
+        else $msg = tt_conflict($sem, $fac, $room, $slot, 0, $sub);
         if ($msg !== '') {
             flash('error', $msg);
         } else {

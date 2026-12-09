@@ -57,7 +57,7 @@ $notes = q("SELECT n.*, CONCAT(s.code, ' - ', s.name) AS subject FROM notes n JO
 <?php foreach ($notes as $n): ?>
   <article class="note"><h3><?= e($n['title']) ?></h3><span class="muted"><?= e($n['subject']) ?> · <?= e(date('d M Y', strtotime($n['created_at']))) ?></span>
     <p><?= e($n['description']) ?></p>
-    <a class="btn btn-sm" href="<?= url('uploads/notes/' . $n['file_name']) ?>" download="<?= e($n['original_name']) ?>">Download</a>
+    <a class="btn btn-sm" href="<?= url('download.php?id=' . (int)$n['id']) ?>">Download</a>
     <form method="post" class="inline" data-confirm="Delete this note?"><?= csrf_field() ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int)$n['id'] ?>"><button class="btn btn-sm btn-danger" type="submit">Delete</button></form>
   </article>
 <?php endforeach; ?>

@@ -1,6 +1,11 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_role('student');
+
+use App\Services\Container;
+
+const CHECKIN_MAX_WRONG = 5;          // wrong codes allowed ...
+const CHECKIN_WINDOW_SECONDS = 600;   // ... per 10 minutes, so the 6-digit code cannot be guessed
 $s = current_student();
 $sid = (int)($s['id'] ?? 0);
 
@@ -8,9 +13,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $s) {
     csrf_check();
     $code = preg_replace('/\D/', '', (string)($_POST['code'] ?? ''));
     $today = date('Y-m-d');
+    $limiter = Container::rateLimiter();
+    if ($limiter->tooMany('checkin', (string)$sid, CHECKIN_MAX_WRONG, CHECKIN_WINDOW_SECONDS)) {
+        flash('error', 'Too many wrong codes. Wait 10 minutes, then ask your faculty for the code again.');
+        redirect('checkin.php');
+    }
     $c = $code === '' ? null : q1("SELECT c.* FROM attendance_codes c JOIN subjects sb ON sb.id = c.subject_id
         WHERE c.code = ? AND c.att_date = ? AND c.expires_at >= ? AND sb.semester_id = ? ORDER BY c.id DESC LIMIT 1", [$code, $today, date('Y-m-d H:i:s'), (int)$s['semester_id']]);
     if (!$c) {
+        $limiter->hit('checkin', (string)$sid);
         flash('error', 'That code is wrong, expired, or not for your class.');
     } elseif (holiday_title($today)) {
         flash('error', 'Today is a holiday.');

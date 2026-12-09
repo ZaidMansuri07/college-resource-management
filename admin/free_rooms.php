@@ -34,4 +34,27 @@ if ($slotId) {
     <table class="table"><tbody><?php foreach ($busy as $r): ?><tr><td><strong><?= e($r['name']) ?></strong></td><td><?= e($r['fac']) ?></td><td><?= e($r['cls']) ?></td></tr><?php endforeach; ?></tbody></table></div>
 </div>
 <?php }
-include __DIR__ . '/../includes/footer.php'; ?>
+// ---- Free on a specific date and time (also checks holidays and approved bookings) ----
+$fDate = $_GET['date'] ?? ''; $fStart = $_GET['start'] ?? ''; $fEnd = $_GET['end'] ?? ''; $fPeople = max(0, (int)($_GET['people'] ?? 0));
+?>
+<div class="card" style="margin-top:20px"><div class="card-head"><h2>Free on a date</h2><span class="muted">Weekly lectures, holidays and approved bookings are all checked.</span></div>
+<form method="get" class="filters">
+  <label>Date<input type="date" name="date" value="<?= e($fDate ?: date('Y-m-d')) ?>" required></label>
+  <label>From<input type="time" name="start" value="<?= e($fStart) ?>" required></label>
+  <label>To<input type="time" name="end" value="<?= e($fEnd) ?>" required></label>
+  <label>At least (seats)<input type="number" name="people" min="0" value="<?= (int)$fPeople ?>"></label>
+  <button class="btn btn-accent" type="submit">Check</button></form>
+<?php if ($fDate && $fStart && $fEnd):
+    try {
+        if ($fEnd <= $fStart) throw new \App\Core\ValidationException('End time must be after start time.');
+        $freeOn = \App\Services\Container::bookings()->freeRooms($fDate, $fStart, $fEnd, $fPeople);
+        if (!$freeOn) echo '<p class="empty">No room is free for the whole period.</p>';
+        echo '<table class="table"><tbody>';
+        foreach ($freeOn as $r) {
+            $q = http_build_query(['room' => $r['id'], 'date' => $fDate, 'start' => $fStart, 'end' => $fEnd, 'people' => $fPeople ?: '']);
+            echo '<tr><td><strong>' . e($r['name']) . '</strong></td><td>' . (int)$r['capacity'] . ' seats</td><td>' . e($r['type']) . '</td><td class="right"><a class="btn btn-sm btn-primary" href="bookings.php?' . e($q) . '">Book</a></td></tr>';
+        }
+        echo '</tbody></table>';
+    } catch (\App\Core\ValidationException $ex) { echo '<div class="alert alert-error">' . e($ex->getMessage()) . '</div>'; }
+endif; ?></div>
+<?php include __DIR__ . '/../includes/footer.php'; ?>

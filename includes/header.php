@@ -20,6 +20,7 @@ $hdrUser = current_user();
 <header class="topbar">
     <button type="button" class="menu-btn" id="menuToggle" aria-label="Toggle menu">Menu</button>
     <h1><?= e($pageTitle ?? '') ?></h1>
+    <?= notification_bell() ?>
     <button type="button" class="btn btn-sm theme-btn" id="themeToggle" aria-label="Switch light or dark mode">Dark</button>
     <div class="who"><strong><?= e($hdrUser['name']) ?></strong><small><?= e(ucfirst($hdrUser['role'])) ?></small></div>
 </header>

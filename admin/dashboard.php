@@ -14,6 +14,10 @@ $tiles = [
     ['Classrooms', qv("SELECT COUNT(*) FROM classrooms"), 'classrooms.php'],
     ['Scheduled periods', qv("SELECT COUNT(*) FROM timetable"), 'timetable.php'],
     ['Pending leaves', qv("SELECT COUNT(*) FROM leave_requests WHERE status = 'pending'"), 'leaves.php'],
+    ['Pending room bookings', qv("SELECT COUNT(*) FROM room_bookings WHERE status = 'pending'"), 'bookings.php'],
+    ['Open maintenance issues', qv("SELECT COUNT(*) FROM maintenance_tickets WHERE status IN ('open', 'in_progress')"), 'maintenance.php'],
+    ['Equipment items', qv("SELECT COUNT(*) FROM assets WHERE status <> 'retired'"), 'assets.php'],
+    ['Password reset requests', qv("SELECT COUNT(*) FROM password_resets WHERE status = 'requested'"), 'password_resets.php'],
 ];
 echo '<div class="stats">';
 foreach ($tiles as $t) echo '<a class="stat" href="' . e($t[2]) . '"><b>' . (int)$t[1] . '</b><span>' . e($t[0]) . '</span></a>';
@@ -53,7 +57,9 @@ $sizes = q("SELECT CONCAT(c.name, ' ', sem.name) AS label, COUNT(st.id) AS n FRO
     <p><a class="btn btn-primary" href="timetable_generate.php">Generate timetable</a>
        <a class="btn" href="notices.php">Post notice</a>
        <a class="btn" href="students.php?action=new">Add student</a>
-       <a class="btn" href="free_rooms.php?now=1">Free rooms now</a></p>
+       <a class="btn" href="free_rooms.php?now=1">Free rooms now</a>
+       <a class="btn" href="bookings.php">Room bookings</a>
+       <a class="btn" href="utilisation.php">Utilisation report</a></p>
   </div>
 </div>
 <div class="grid-2" style="margin-top:20px">
